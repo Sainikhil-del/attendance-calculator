@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowUpRight, BookOpenCheck, Calculator, CalendarDays,
   CheckCircle2, ChevronRight, CircleAlert, Gauge, GraduationCap,
@@ -19,15 +19,47 @@ function StatCard({ label, value, helper, icon: Icon, tone = 'blue' }) {
 }
 
 function NumberField({ label, value, onChange, min = 0, max, step = 1, hint }) {
+  const [draft, setDraft] = useState(String(value));
+
+  // Sync when the parent changes the value externally (for example, Reset
+  // or when a related field changes the valid range).
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const commit = () => {
+    if (draft.trim() === '') {
+      setDraft(String(value));
+      return;
+    }
+
+    const parsed = Number(draft);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+
+    const bounded = Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min, parsed));
+    const normalized = step === 1 ? Math.floor(bounded) : bounded;
+    onChange(normalized);
+    setDraft(String(normalized));
+  };
+
   return (
     <label className="field">
       <span className="field-label">{label}</span>
       <input
-        type="number" min={min} max={max} step={step} value={value}
-        onChange={(event) => {
-          const next = event.target.value;
-          if (next === '') return;
-          onChange(Number(next));
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.currentTarget.blur();
+          }
         }}
       />
       {hint && <span className="field-hint">{hint}</span>}
